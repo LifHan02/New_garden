@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Butterfly Garden</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #87CEEB, #E0F7FA);
+            font-family: Arial, sans-serif;
+        }
+        
+        .garden-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .butterfly {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            transform-origin: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+        
+        .flower-bed {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 30%;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            z-index: 5;
+        }
+        
+        .flower {
+            position: relative;
+            width: 60px;
+            height: 150px;
+            margin: 0 10px;
+            transform-origin: bottom center;
+        }
+        
+        .stem {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 100px;
+            background: linear-gradient(to right, #4CAF50, #8BC34A);
+            z-index: 1;
+        }
+        
+        .petals {
+            position: absolute;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%) scale(0);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            transform-origin: center;
+            z-index: 2;
+        }
+        
+        .center {
+            position: absolute;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%) scale(0);
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background-color: #FFEB3B;
+            z-index: 3;
+        }
+        
+        .falling-petal {
+            position: absolute;
+            width: 15px;
+            height: 15px;
+            border-radius: 50% 0 50% 50%;
+            z-index: 8;
+            pointer-events: none;
+            transform-origin: center;
+        }
+        
+        .controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        button {
+            padding: 8px 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background-color: #388E3C;
+        }
+        
+        .player-container {
+            position: absolute;
+            top: 60px;
+            right: 20px;
+            width: 300px;
+            height: 0;
+            overflow: hidden;
+            transition: height 0.3s ease;
+            z-index: 100;
+            background-color: rgba(255, 255, 255, 0.8);
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .player-container.visible {
+            height: 200px;
+        }
+        
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 8px;
+        }
+        
+        @keyframes flutter {
+            0%, 100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+            25% {
+                transform: translate(5px, 5px) rotate(5deg);
+            }
+            50% {
+                transform: translate(-5px, 10px) rotate(-5deg);
+            }
+            75% {
+                transform: translate(5px, -5px) rotate(5deg);
+            }
+        }
+        
+        @keyframes bloom {
+            0%, 100% {
+                transform: translateX(-50%) scale(0);
+            }
+            50% {
+                transform: translateX(-50%) scale(1);
+            }
+        }
+        
+        @keyframes fall {
+            0% {
+                transform: translate(0, 0) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--end-x), var(--end-y)) rotate(360deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="garden-container">
+        <div class="flower-bed" id="flowerBed"></div>
+        
+        <div class="controls">
+            <button id="toggleMusic">Show Music Player</button>
+            <button id="addButterfly">Add Butterfly</button>
+            <button id="addPetals">Add Falling Petals</button>
+        </div>
+        
+        <div class="player-container" id="playerContainer">
+            <iframe id="musicPlayer" src="https://www.youtube.com/embed/msGuqelopMA?enablejsapi=1&autoplay=0&controls=0" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Music player controls
+            const toggleMusicBtn = document.getElementById('toggleMusic');
+            const playerContainer = document.getElementById('playerContainer');
+            const musicPlayer = document.getElementById('musicPlayer');
+            let playerVisible = false;
+            
+            toggleMusicBtn.addEventListener('click', function() {
+                playerVisible = !playerVisible;
+                playerContainer.classList.toggle('visible', playerVisible);
+                toggleMusicBtn.textContent = playerVisible ? 'Hide Music Player' : 'Show Music Player';
+                
+                if (playerVisible) {
+                    // When player becomes visible, play the video
+                    musicPlayer.src = "https://www.youtube.com/embed/msGuqelopMA?enablejsapi=1&autoplay=1&controls=0";
+                } else {
+                    // When player is hidden, pause the video (but keep it loaded)
+                    musicPlayer.src = "https://www.youtube.com/embed/msGuqelopMA?enablejsapi=1&autoplay=0&controls=0";
+                }
+            });
+            
+            // Create flowers
+            const flowerBed = document.getElementById('flowerBed');
+            const flowerColors = ['#FF5252', '#FF4081', '#E040FB', '#7C4DFF', '#536DFE', '#448AFF', '#40C4FF', '#18FFFF', '#64FFDA', '#69F0AE', '#B2FF59', '#EEFF41', '#FFFF00', '#FFD740', '#FFAB40', '#FF6E40'];
+            
+            function createFlowers() {
+                const flowerCount = Math.floor(window.innerWidth / 80);
+                
+                for (let i = 0; i < flowerCount; i++) {
+                    const flower = document.createElement('div');
+                    flower.className = 'flower';
+                    
+                    const stem = document.createElement('div');
+                    stem.className = 'stem';
+                    
+                    const petals = document.createElement('div');
+                    petals.className = 'petals';
+                    petals.style.backgroundColor = flowerColors[Math.floor(Math.random() * flowerColors.length)];
+                    
+                    const center = document.createElement('div');
+                    center.className = 'center';
+                    
+                    flower.appendChild(stem);
+                    flower.appendChild(petals);
+                    flower.appendChild(center);
+                    flowerBed.appendChild(flower);
+                    
+                    // Stagger the animations
+                    const delay = Math.random() * 5;
+                    petals.style.animation = `bloom 4s ease-in-out ${delay}s infinite`;
+                    center.style.animation = `bloom 4s ease-in-out ${delay}s infinite`;
+                }
+            }
+            
+            // Create butterflies
+            const butterflyColors = [
+                'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><path d=\'M50,20 C60,10 80,10 90,20 C100,30 90,50 80,60 C70,70 60,70 50,60 C40,70 30,70 20,60 C10,50 0,30 10,20 C20,10 40,10 50,20 Z\' fill=\'%23FF5722\'/></svg>")',
+                'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><path d=\'M50,20 C60,10 80,10 90,20 C100,30 90,50 80,60 C70,70 60,70 50,60 C40,70 30,70 20,60 C10,50 0,30 10,20 C20,10 40,10 50,20 Z\' fill=\'%23E91E63\'/></svg>")',
+                'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><path d=\'M50,20 C60,10 80,10 90,20 C100,30 90,50 80,60 C70,70 60,70 50,60 C40,70 30,70 20,60 C10,50 0,30 10,20 C20,10 40,10 50,20 Z\' fill=\'%239C27B0\'/></svg>")',
+                'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><path d=\'M50,20 C60,10 80,10 90,20 C100,30 90,50 80,60 C70,70 60,70 50,60 C40,70 30,70 20,60 C10,50 0,30 10,20 C20,10 40,10 50,20 Z\' fill=\'%233F51B5\'/></svg>")',
+                'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><path d=\'M50,20 C60,10 80,10 90,20 C100,30 90,50 80,60 C70,70 60,70 50,60 C40,70 30,70 20,60 C10,50 0,30 10,20 C20,10 40,10 50,20 Z\' fill=\'%23009688\'/></svg>")'
+            ];
+            
+            function createButterfly() {
+                const butterfly = document.createElement('div');
+                butterfly.className = 'butterfly';
+                
+                // Random properties
+                const size = 30 + Math.random() * 30;
+                const colorIndex = Math.floor(Math.random() * butterflyColors.length);
+                const startX = Math.random() * window.innerWidth;
+                const startY = Math.random() * (window.innerHeight * 0.7);
+                
+                butterfly.style.width = `${size}px`;
+                butterfly.style.height = `${size}px`;
+                butterfly.style.backgroundImage = butterflyColors[colorIndex];
+                butterfly.style.left = `${startX}px`;
+                butterfly.style.top = `${startY}px`;
+                
+                document.querySelector('.garden-container').appendChild(butterfly);
+                
+                // Create unique flight path
+                animateButterfly(butterfly);
+            }
+            
+            function animateButterfly(butterfly) {
+                const duration = 15 + Math.random() * 30;
+                const startX = parseFloat(butterfly.style.left);
+                const startY = parseFloat(butterfly.style.top);
+                
+                // Generate random path points
+                const points = [];
+                const pointCount = 5 + Math.floor(Math.random() * 5);
+                
+                for (let i = 0; i < pointCount; i++) {
+                    points.push({
+                        x: Math.random() * window.innerWidth,
+                        y: Math.random() * (window.innerHeight * 0.7)
+                    });
+                }
+                
+                // Create keyframes
+                let keyframes = `@keyframes fly-${Math.floor(Math.random() * 10000)} {`;
+                const step = 100 / (points.length + 1);
+                
+                keyframes += `0% { transform: translate(0, 0) rotate(0deg); } `;
+                
+                points.forEach((point, index) => {
+                    const percent = (index + 1) * step;
+                    const angle = Math.atan2(point.y - startY, point.x - startX) * (180 / Math.PI);
+                    keyframes += `${percent}% { transform: translate(${point.x - startX}px, ${point.y - startY}px) rotate(${angle}deg); } `;
+                });
+                
+                keyframes += `100% { transform: translate(${startX - parseFloat(butterfly.style.left)}px, ${startY - parseFloat(butterfly.style.top)}px) rotate(0deg); } }`;
+                
+                // Add the keyframes to the document
+                const style = document.createElement('style');
+                style.innerHTML = keyframes;
+                document.head.appendChild(style);
+                
+                // Apply the animation
+                const animationName = keyframes.match(/@keyframes (fly-\d+) {/)[1];
+                butterfly.style.animation = `flutter 0.5s ease-in-out infinite, ${animationName} ${duration}s linear infinite`;
+                
+                // When animation ends, create a new one
+                butterfly.addEventListener('animationiteration', function(e) {
+                    if (e.animationName === animationName) {
+                        animateButterfly(butterfly);
+                    }
+                });
+            }
+            
+            // Create falling petals
+            function createFallingPetals(count = 15) {
+                for (let i = 0; i < count; i++) {
+                    setTimeout(() => {
+                        const petal = document.createElement('div');
+                        petal.className = 'falling-petal';
+                        
+                        // Random properties
+                        const size = 10 + Math.random() * 15;
+                        const color = flowerColors[Math.floor(Math.random() * flowerColors.length)];
+                        const startX = Math.random() * window.innerWidth;
+                        const endX = (Math.random() - 0.5) * 200;
+                        const duration = 5 + Math.random() * 10;
+                        const delay = Math.random() * 5;
+                        
+                        petal.style.width = `${size}px`;
+                        petal.style.height = `${size}px`;
+                        petal.style.backgroundColor = color;
+                        petal.style.left = `${startX}px`;
+                        petal.style.top = `-30px`;
+                        petal.style.setProperty('--end-x', `${endX}px`);
+                        petal.style.setProperty('--end-y', `${window.innerHeight + 30}px`);
+                        petal.style.animation = `fall ${duration}s linear ${delay}s infinite`;
+                        
+                        document.querySelector('.garden-container').appendChild(petal);
+                        
+                        // Remove petal when animation completes
+                        petal.addEventListener('animationend', function() {
+                            petal.remove();
+                        });
+                    }, i * 300);
+                }
+            }
+            
+            // Add butterfly button
+            document.getElementById('addButterfly').addEventListener('click', createButterfly);
+            
+            // Add petals button
+            document.getElementById('addPetals').addEventListener('click', function() {
+                createFallingPetals(30);
+            });
+            
+            // Initialize
+            createFlowers();
+            
+            // Create initial butterflies
+            for (let i = 0; i < 5; i++) {
+                createButterfly();
+            }
+            
+            // Start some falling petals automatically
+            createFallingPetals(20);
+            
+            // Responsive adjustments
+            window.addEventListener('resize', function() {
+                // Clear and recreate flowers on resize
+                while (flowerBed.firstChild) {
+                    flowerBed.removeChild(flowerBed.firstChild);
+                }
+                createFlowers();
+            });
+        });
+    </script>
+</body>
+</html>
